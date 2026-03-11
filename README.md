@@ -127,15 +127,42 @@ GET /zones/{zoneId}/health
 
 Returns `200` with zone details, or `404` if the zone is unknown.
 
+### Real-time zone stream (SSE)
+
+```
+GET /zones/stream
+```
+
+Opens a persistent `text/event-stream` connection. The server pushes a `zone-update` event each time a zone changes state (new telemetry received or critical alert triggered).
+
+Event format:
+
+```
+event: zone-update
+data: {"zoneId":"zone-A","status":"CRITICAL","locked":true}
+```
+
+Clients reconnect automatically on disconnect (3s backoff implemented in the dashboard).
+
+### Live dashboard
+
+```
+GET http://localhost:8080/dashboard.html
+```
+
+Minimal HTML dashboard served as a static asset. Connects via SSE and renders zone cards in real time — no page refresh required.
+
 ---
 
 ## Running the Project
 
 ```bash
-./mvnw spring-boot:run
+JAVA_HOME=$HOME/.sdkman/candidates/java/21.0.5-tem mvn clean spring-boot:run
 ```
 
 Requirements: **Java 21+**, Maven 3.9+.
+
+Then open the dashboard: **http://localhost:8080/dashboard.html**
 
 ### Example scenario
 
