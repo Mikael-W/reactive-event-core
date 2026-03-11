@@ -32,7 +32,14 @@ public class DashboardNotifier {
     @PostConstruct
     public void register() {
         eventBus.subscribe(TelemetryReceivedEvent.class, event -> pushZoneUpdate(event.telemetry().zoneId()));
-        eventBus.subscribe(CriticalTemperatureDetectedEvent.class, event -> pushZoneUpdate(event.zoneId()));
+        eventBus.subscribe(CriticalTemperatureDetectedEvent.class, event -> {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            pushZoneUpdate(event.zoneId());
+        });
     }
 
     public SseEmitter createEmitter(String clientId) {

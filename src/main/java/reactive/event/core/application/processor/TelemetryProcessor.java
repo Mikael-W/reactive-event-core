@@ -23,8 +23,6 @@ public class TelemetryProcessor {
     }
 
     public void process(Telemetry telemetry) {
-        eventBus.publish(new TelemetryReceivedEvent(telemetry));
-
         ZoneState state = zoneStateRepository.getOrCreate(telemetry.zoneId());
 
         synchronized (state) {
@@ -38,5 +36,7 @@ public class TelemetryProcessor {
             }
             zoneStateRepository.save(state);
         }
+
+        eventBus.publish(new TelemetryReceivedEvent(telemetry));
     }
 }
