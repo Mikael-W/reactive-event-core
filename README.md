@@ -246,3 +246,256 @@ mvn test
 - **Distributed tracing** — propagate a `correlationId` from ingestion to every observer reaction for end-to-end observability.
 - **Alert escalation** — after zone lock, trigger a notification chain (SMS, email, PagerDuty) via a dedicated `EscalationObserver`.
 - **Vue 3 frontend build** — migrate from CDN to a proper Vite + Vue 3 project with TypeScript for maintainability at scale.
+
+---
+
+---
+
+# reactive-event-core — Version française
+
+Backend réactif orienté événements pour la surveillance d'un entrepôt frigorifique.
+
+**Stack :** Spring Boot 3.2 · Java 21 · Virtual Threads · Pattern Observer · SSE · Vue 3
+
+---
+
+## Lancer le projet
+
+### Prérequis
+
+| Outil | Version |
+|---|---|
+| Java | 21+ |
+| Maven | 3.9+ |
+| make | toute version |
+
+### Commandes
+
+```bash
+make start    # démarre l'application
+make test     # lance les tests
+make build    # compile en JAR (sans les tests)
+make clean    # supprime target/
+make reset    # remet toutes les zones à zéro (application en cours d'exécution)
+```
+
+> **Java 21+ requis.** Si votre JDK par défaut est plus ancien, définissez `JAVA_HOME` une seule fois dans le `Makefile` :
+> ```makefile
+> JAVA_HOME := /chemin/vers/java21
+> ```
+
+L'API démarre sur **http://localhost:8080**.  
+Le dashboard live est accessible sur **http://localhost:8080/dashboard.html**.
+
+---
+
+## Scénario complet (curl)
+
+Envoyer **3 relevés consécutifs au-dessus de 4°C** sur `sensor-001` (mappé sur `zone-A`) :
+
+```bash
+curl -s -X POST http://localhost:8080/sensors/sensor-001/telemetry \
+  -H "Content-Type: application/json" -d '{"temp": 5.2, "humidity": 80}'
+
+curl -s -X POST http://localhost:8080/sensors/sensor-001/telemetry \
+  -H "Content-Type: application/json" -d '{"temp": 5.8, "humidity": 82}'
+
+curl -s -X POST http://localhost:8080/sensors/sensor-001/telemetry \
+  -H "Content-Type: application/json" -d '{"temp": 6.1, "humidity": 85}'
+```
+
+Résultat attendu sur le dashboard : `zone-A` passe en **CRITICAL** et **verrouillée**.
+
+Vérification via l'API :
+
+```bash
+curl -s http://localhost:8080/zones/zone-A/health
+# → {"zoneId":"zone-A","status":"CRITICAL","locked":true}
+```
+
+---
+
+## Architecture
+
+### Structure des couches
+
+```
+reactive.event.core
+├── domain          # Java pur — aucune dépendance framework
+│   ├── event       # DomainEvent (sealed), TelemetryReceivedEvent, CriticalTemperatureDetectedEvent
+│   ├── model       # Telemetry, ZoneState, Incident, HealthStatus
+│   └── repository  # ZoneStateRepository, IncidentRepository (interfaces)
+│
+├── application     # Logique métier et orchestration
+│   ├── eventbus    # EventBus, EventHandler
+│   ├── processor   # TelemetryProcessor
+│   ├── queue       # TelemetryQueue, TelemetryDispatcher
+│   ├── observer    # QualityObserver, InventoryObserver
+│   └── dashboard   # DashboardNotifier (diffusion SSE)
+│
+├── infrastructure  # Implémentations en mémoire
+│   ├── repository  # InMemoryZoneStateRepository, InMemoryIncidentRepository
+│   └── sensor      # SensorZoneMapping
+│
+└── web             # Couche HTTP
+    ├── controller  # TelemetryController, ZoneHealthController, ZoneStreamController
+    └── dto         # TelemetryRequest, ZoneHealthResponse
+```
+
+### Découplage strict
+
+Le endpoint d'ingestion (`TelemetryController`) ne dépend que de `TelemetryQueue`.  
+Il n'a **aucune connaissance** des modules Qualité, Inventaire ou Dashboard.  
+Toute communication inter-modules passe exclusivement par l'`EventBus`.
+
+Ajouter un nouvel observateur (ex. `MaintenanceObserver`) ne nécessite **aucune modification** du code existant.
+
+### Événements scellés (Java 21)
+
+```java
+public sealed interface DomainEvent
+    permits TelemetryReceivedEvent, CriticalTemperatureDetectedEvent {}
+```
+
+L'interface scellée permet le pattern matching exhaustif dans tout consommateur :
+
+```java
+switch (event) {
+    case TelemetryReceivedEvent e          -> ...
+    case CriticalTemperatureDetectedEvent e -> ...
+}
+```
+
+---
+
+## Stratégie de concurrence
+
+### Virtual Threads
+
+| Point | Usage |
+|---|---|
+| Tomcat | `spring.threads.virtual.enabled: true` — chaque requête HTTP s'exécute sur un virtual thread |
+| `TelemetryDispatcher` | Un seul virtual thread consomme la boucle `LinkedBlockingQueue` |
+| `EventBus` | Chaque observateur est dispatché sur son propre `Thread.ofVirtual()` — concurrent et isolé |
+
+### Thread-safety
+
+- `TelemetryQueue` → `LinkedBlockingQueue` — thread-safe par contrat
+- `InMemoryZoneStateRepository` → `ConcurrentHashMap` avec `computeIfAbsent` — une seule instance garantie par zone
+- `TelemetryProcessor` → `synchronized(state)` — évite les race conditions sur le compteur consécutif quand plusieurs capteurs partagent une zone
+- `InMemoryIncidentRepository` → `CopyOnWriteArrayList` — lectures sans verrou
+- Listes de handlers `EventBus` → `CopyOnWriteArrayList` — subscribe/publish concurrents sécurisés
+
+### Isolation des observateurs
+
+Si un observateur lève une exception, l'`EventBus` la capture, la journalise, et continue le dispatch vers les autres. Un observateur en échec ne bloque jamais la chaîne.
+
+---
+
+## Flux des événements
+
+```
+POST /sensors/{id}/telemetry  (202 Accepted — immédiat)
+        │
+        ▼
+  TelemetryQueue  (LinkedBlockingQueue)
+        │
+        ▼
+  TelemetryDispatcher  (virtual thread, boucle bloquante)
+        │
+        ▼
+  TelemetryProcessor
+        ├── publie TelemetryReceivedEvent
+        │         └── DashboardNotifier  (push SSE aux clients)
+        │
+        └── temp > 4°C pendant 3+ relevés consécutifs ?
+                  └── publie CriticalTemperatureDetectedEvent
+                              │
+                  ┌───────────┼───────────────┐
+                  ▼           ▼               ▼
+          QualityObserver  InventoryObserver  DashboardNotifier
+          (Incident créé)  (Zone verrouillée) (push SSE CRITICAL)
+```
+
+---
+
+## Dashboard temps réel (SSE)
+
+Le dashboard se connecte à `GET /zones/stream` qui retourne un flux `text/event-stream` persistant.
+
+- À la connexion : le serveur envoie un **snapshot immédiat** de toutes les zones connues
+- À chaque événement de télémétrie ou alerte critique : le serveur **pousse** un événement `zone-update`
+- En cas de déconnexion : le client **se reconnecte automatiquement** après 3 secondes
+
+```
+event: zone-update
+data: {"zoneId":"zone-A","status":"CRITICAL","locked":true}
+```
+
+Frontend construit avec **Vue 3 Composition API** (CDN) et **Tailwind CSS** (CDN) — servi comme asset statique, aucune étape de build requise.
+
+---
+
+## Référence API
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `POST` | `/sensors/{id}/telemetry` | Ingestion d'un relevé — retourne `202` immédiatement |
+| `GET` | `/zones` | Liste toutes les zones connues avec leur état de santé |
+| `GET` | `/zones/{zoneId}/health` | État de santé d'une zone spécifique |
+| `GET` | `/zones/stream` | Flux SSE des mises à jour en temps réel |
+| `DELETE` | `/zones/reset` | Remet toutes les zones et incidents à zéro — notifie tous les clients SSE |
+| `GET` | `/dashboard.html` | Dashboard Vue 3 live avec simulateur intégré |
+
+### Correspondance Capteur → Zone
+
+| Capteur | Zone |
+|---|---|
+| sensor-001, sensor-002 | zone-A |
+| sensor-003, sensor-004 | zone-B |
+| sensor-005 | zone-C |
+| (inconnu) | zone-default |
+
+---
+
+## Couverture des tests
+
+```bash
+make test
+```
+
+| Classe | Scénario |
+|---|---|
+| `TelemetryProcessorTest` | Incident créé après 3 relevés consécutifs > 4°C |
+| `TelemetryProcessorTest` | Aucun incident si un relevé normal remet le compteur à zéro |
+| `TelemetryProcessorTest` | Le compteur consécutif se remet bien à 0 |
+| `EventBusResilienceTest` | Les autres observateurs s'exécutent quand l'un lève une exception |
+| `EventBusResilienceTest` | Tous les observateurs s'exécutent même si plusieurs lèvent une exception |
+
+---
+
+## Dette Technique
+
+*Ce que j'aurais implémenté avec plus de temps :*
+
+### Court terme (avant production)
+
+- **Déduplication des alertes** — `CriticalTemperatureDetectedEvent` se déclenche à chaque relevé une fois le seuil dépassé (compteur ≥ 3), pas uniquement à la première transition. Un `ZoneAlertDeduplicator` supprimerait les événements et incidents redondants.
+- **Déverrouillage de zone / résolution d'incident** — aucun endpoint n'existe pour remettre une zone en `HEALTHY` après intervention d'un opérateur.
+- **Validation des données** — `temp` et `humidity` n'ont pas de validation de plage (`-50 < temp < 100`, `0 ≤ humidity ≤ 100`).
+- **Gestion des erreurs** — pas de `@ControllerAdvice` avec réponses RFC 9457 Problem Detail.
+
+### Moyen terme
+
+- **Persistance en base** — remplacer les repositories en mémoire par PostgreSQL + Spring Data JPA. Tout l'état est actuellement perdu au redémarrage.
+- **Traitement par zone** — le `TelemetryDispatcher` unique traite toutes les zones séquentiellement. Les scénarios à fort volume nécessitent une queue partitionnée (un dispatcher par zone) pour éviter le blocage en tête de file.
+- **Broker de messages** — remplacer l'`EventBus` in-process par Kafka ou RabbitMQ pour la durabilité, le replay et la scalabilité horizontale. Les événements sont actuellement perdus en cas de crash.
+- **Documentation OpenAPI** — Springdoc pour une documentation API auto-générée.
+- **Spring Actuator** — health checks, métriques et sondes de disponibilité pour le déploiement en production.
+
+### Long terme
+
+- **Authentification** — l'API est entièrement ouverte. Une authentification JWT ou par clé API est requise en production.
+- **Traçabilité distribuée** — propagation d'un `correlationId` de l'ingestion jusqu'à chaque réaction d'observateur pour une observabilité bout en bout.
+- **Escalade des alertes** — après verrouillage d'une zone, déclencher une chaîne de notification (SMS, email, PagerDuty) via un `EscalationObserver` dédié.
+- **Build Vue 3** — migrer du CDN vers un projet Vite + Vue 3 avec TypeScript pour la maintenabilité à grande échelle.
