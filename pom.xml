@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.adeo</groupId>
-    <artifactId>icetrack</artifactId>
+    <groupId>reactive.event</groupId>
+    <artifactId>core</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>icetrack</name>
+    <name>reactive-event-core</name>
     <description>Cold storage warehouse monitoring system — reactive event-driven core</description>
 
     <properties>
