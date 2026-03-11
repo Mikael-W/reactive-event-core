@@ -1,4 +1,4 @@
-# reactive-event-core
+# IceTrack Reactive Core
 
 Reactive event-driven backend for cold storage warehouse monitoring.
 
@@ -251,7 +251,7 @@ mvn test
 
 ---
 
-# reactive-event-core — Version française
+# IceTrack Reactive Core — Version française
 
 Backend réactif orienté événements pour la surveillance d'un entrepôt frigorifique.
 
