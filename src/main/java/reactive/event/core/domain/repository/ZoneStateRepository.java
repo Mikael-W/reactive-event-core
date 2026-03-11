@@ -14,4 +14,6 @@ public interface ZoneStateRepository {
     Optional<ZoneState> findById(String zoneId);
 
     List<ZoneState> findAll();
+
+    void reset();
 }

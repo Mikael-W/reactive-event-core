@@ -22,4 +22,9 @@ public class InMemoryIncidentRepository implements IncidentRepository {
     public List<Incident> findAll() {
         return new ArrayList<>(store);
     }
+
+    @Override
+    public void reset() {
+        store.clear();
+    }
 }

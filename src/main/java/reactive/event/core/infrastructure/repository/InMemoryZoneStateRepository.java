@@ -34,4 +34,9 @@ public class InMemoryZoneStateRepository implements ZoneStateRepository {
     public List<ZoneState> findAll() {
         return new ArrayList<>(store.values());
     }
+
+    @Override
+    public void reset() {
+        store.clear();
+    }
 }

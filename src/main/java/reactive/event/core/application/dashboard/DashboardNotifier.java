@@ -65,6 +65,16 @@ public class DashboardNotifier {
         });
     }
 
+    public void broadcastReset() {
+        emitters.forEach((clientId, emitter) -> {
+            try {
+                emitter.send(SseEmitter.event().name("reset").data("{}"));
+            } catch (IOException e) {
+                emitters.remove(clientId);
+            }
+        });
+    }
+
     private void sendCurrentSnapshot(SseEmitter emitter) {
         zoneStateRepository.findAll().forEach(state -> {
             try {

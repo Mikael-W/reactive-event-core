@@ -121,6 +121,15 @@
         <span>✅</span> Reset zone (3× below 4°C)
       </button>
 
+      <!-- Hard reset -->
+      <button
+        @click="hardReset"
+        :disabled="sim.sending"
+        class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 text-sm font-medium px-4 py-2 rounded-lg border border-slate-600 transition-colors ml-auto"
+      >
+        <span>🗑️</span> Reset all
+      </button>
+
     </div>
 
     <!-- Feedback log -->
@@ -242,6 +251,13 @@
         sim.sending = false
       }
 
+      async function hardReset() {
+        sim.sending = true
+        await fetch('/zones/reset', { method: 'DELETE' })
+        sim.log.unshift({ ok: true, msg: `[${formatTime()}] — All zones and incidents cleared` })
+        sim.sending = false
+      }
+
       function sleep(ms) {
         return new Promise(r => setTimeout(r, ms))
       }
@@ -276,6 +292,10 @@
           const data = JSON.parse(e.data)
           zonesMap.value = { ...zonesMap.value, [data.zoneId]: { ...data, updatedAt: formatTime() } }
         })
+
+        es.addEventListener('reset', () => {
+          zonesMap.value = {}
+        })
         es.onopen  = () => { connected.value = true }
         es.onerror = () => {
           connected.value = false
@@ -288,7 +308,7 @@
 
       return {
         zones, connected, criticalCount, lockedCount, sim,
-        sendOnce, triggerAlert, resetZone,
+        sendOnce, triggerAlert, resetZone, hardReset,
         cardClass, badgeClass, dotClass, statusLabel,
       }
     }

@@ -1,13 +1,16 @@
 package reactive.event.core.web.controller;
 
-import reactive.event.core.domain.model.ZoneState;
-import reactive.event.core.domain.repository.ZoneStateRepository;
-import reactive.event.core.web.dto.ZoneHealthResponse;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import reactive.event.core.application.dashboard.DashboardNotifier;
+import reactive.event.core.domain.model.ZoneState;
+import reactive.event.core.domain.repository.IncidentRepository;
+import reactive.event.core.domain.repository.ZoneStateRepository;
+import reactive.event.core.web.dto.ZoneHealthResponse;
 
 import java.util.List;
 
@@ -16,9 +19,16 @@ import java.util.List;
 public class ZoneHealthController {
 
     private final ZoneStateRepository zoneStateRepository;
+    private final IncidentRepository incidentRepository;
+    private final DashboardNotifier dashboardNotifier;
 
-    public ZoneHealthController(ZoneStateRepository zoneStateRepository) {
+    public ZoneHealthController(
+            ZoneStateRepository zoneStateRepository,
+            IncidentRepository incidentRepository,
+            DashboardNotifier dashboardNotifier) {
         this.zoneStateRepository = zoneStateRepository;
+        this.incidentRepository = incidentRepository;
+        this.dashboardNotifier = dashboardNotifier;
     }
 
     @GetMapping
@@ -34,6 +44,14 @@ public class ZoneHealthController {
                 .map(this::toResponse)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/reset")
+    public ResponseEntity<Void> reset() {
+        zoneStateRepository.reset();
+        incidentRepository.reset();
+        dashboardNotifier.broadcastReset();
+        return ResponseEntity.noContent().build();
     }
 
     private ZoneHealthResponse toResponse(ZoneState state) {
