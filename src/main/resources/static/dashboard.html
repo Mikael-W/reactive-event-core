@@ -3,185 +3,191 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IceTrack — Zone Health Dashboard</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #0f1117;
-      color: #e2e8f0;
-      min-height: 100vh;
-      padding: 2rem;
+  <title>IceTrack — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: '#0f1117',
+            card:    '#1a1d2e',
+            border:  '#2d3148',
+          }
+        }
+      }
     }
-
-    header {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 2rem;
-    }
-
-    header h1 {
-      font-size: 1.5rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-
-    #connection-status {
-      font-size: 0.75rem;
-      padding: 0.25rem 0.75rem;
-      border-radius: 9999px;
-      font-weight: 500;
-    }
-
-    .connected    { background: #064e3b; color: #34d399; }
-    .disconnected { background: #450a0a; color: #f87171; }
-
-    #zones-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 1rem;
-    }
-
-    .zone-card {
-      background: #1e2130;
-      border: 1px solid #2d3148;
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-      transition: border-color 0.3s, background 0.3s;
-    }
-
-    .zone-card.CRITICAL {
-      border-color: #ef4444;
-      background: #1f0a0a;
-    }
-
-    .zone-card.WARNING {
-      border-color: #f59e0b;
-      background: #1c1507;
-    }
-
-    .zone-card.HEALTHY {
-      border-color: #22c55e;
-      background: #071a0f;
-    }
-
-    .zone-card h2 {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-bottom: 0.75rem;
-      color: #f8fafc;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.2rem 0.6rem;
-      border-radius: 9999px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .badge.CRITICAL { background: #450a0a; color: #f87171; }
-    .badge.WARNING  { background: #451a03; color: #fbbf24; }
-    .badge.HEALTHY  { background: #052e16; color: #4ade80; }
-
-    .locked-tag {
-      margin-top: 0.6rem;
-      font-size: 0.7rem;
-      color: #f87171;
-      display: flex;
-      align-items: center;
-      gap: 0.3rem;
-    }
-
-    #empty-state {
-      color: #64748b;
-      font-size: 0.9rem;
-      margin-top: 2rem;
-    }
-
-    .pulse {
-      animation: pulse 1.5s ease-in-out;
-    }
-
-    @keyframes pulse {
-      0%   { opacity: 1; }
-      50%  { opacity: 0.4; }
-      100% { opacity: 1; }
-    }
-  </style>
+  </script>
 </head>
-<body>
+<body class="bg-surface text-slate-200 min-h-screen font-sans antialiased">
 
-<header>
-  <h1>IceTrack — Zone Health</h1>
-  <span id="connection-status" class="disconnected">● Disconnected</span>
-</header>
+<div id="app" class="max-w-6xl mx-auto px-6 py-8">
 
-<div id="zones-grid">
-  <p id="empty-state">Waiting for telemetry data…</p>
+  <!-- Header -->
+  <header class="flex items-center justify-between mb-8">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🧊</span>
+      <h1 class="text-xl font-semibold tracking-tight">IceTrack</h1>
+      <span class="text-slate-500 text-sm font-light">Cold Storage Monitor</span>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <!-- Stats -->
+      <div v-if="zones.length" class="flex items-center gap-3 text-sm">
+        <span class="text-slate-400">{{ zones.length }} zone{{ zones.length > 1 ? 's' : '' }}</span>
+        <span v-if="criticalCount > 0" class="flex items-center gap-1 text-red-400 font-medium">
+          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse inline-block"></span>
+          {{ criticalCount }} critical
+        </span>
+        <span v-if="lockedCount > 0" class="text-orange-400 font-medium">
+          🔒 {{ lockedCount }} locked
+        </span>
+      </div>
+
+      <!-- Connection badge -->
+      <span
+        :class="connected
+          ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+          : 'bg-red-950 text-red-400 border-red-900'"
+        class="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full border"
+      >
+        <span
+          :class="connected ? 'bg-emerald-400' : 'bg-red-400'"
+          class="w-1.5 h-1.5 rounded-full"
+          :style="connected ? 'animation: pulse 2s infinite' : ''"
+        ></span>
+        {{ connected ? 'Live' : 'Disconnected' }}
+      </span>
+    </div>
+  </header>
+
+  <!-- Empty state -->
+  <div v-if="zones.length === 0" class="flex flex-col items-center justify-center py-32 text-slate-600">
+    <span class="text-5xl mb-4">📡</span>
+    <p class="text-lg font-medium">Waiting for telemetry data…</p>
+    <p class="text-sm mt-1">Send a POST to <code class="text-slate-500">/sensors/{id}/telemetry</code> to start.</p>
+  </div>
+
+  <!-- Zone grid -->
+  <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div
+      v-for="zone in zones"
+      :key="zone.zoneId"
+      :class="cardClass(zone.status)"
+      class="rounded-xl border p-5 transition-all duration-500"
+    >
+      <!-- Zone ID + status badge -->
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <p class="text-xs text-slate-500 uppercase tracking-widest mb-1">Zone</p>
+          <h2 class="text-lg font-semibold text-white">{{ zone.zoneId }}</h2>
+        </div>
+        <span :class="badgeClass(zone.status)" class="text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+          {{ zone.status }}
+        </span>
+      </div>
+
+      <!-- Indicators -->
+      <div class="flex flex-col gap-2">
+
+        <div class="flex items-center gap-2">
+          <span :class="dotClass(zone.status)" class="w-2.5 h-2.5 rounded-full flex-shrink-0"></span>
+          <span class="text-sm text-slate-300">{{ statusLabel(zone.status) }}</span>
+        </div>
+
+        <div v-if="zone.locked" class="flex items-center gap-2 text-sm text-red-400 font-medium">
+          <span>🔒</span>
+          <span>Zone locked — no intake</span>
+        </div>
+
+        <div v-else class="flex items-center gap-2 text-sm text-slate-500">
+          <span>✅</span>
+          <span>Zone open</span>
+        </div>
+
+      </div>
+
+      <!-- Last updated -->
+      <p class="mt-4 text-xs text-slate-600">
+        Updated {{ zone.updatedAt }}
+      </p>
+    </div>
+  </div>
+
 </div>
 
-<script>
-  const zones = {};
-  const grid  = document.getElementById('zones-grid');
-  const statusEl = document.getElementById('connection-status');
+<script type="module">
+  import { createApp, ref, computed } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js'
 
-  function statusIcon(status) {
-    if (status === 'CRITICAL') return '🔴';
-    if (status === 'WARNING')  return '🟡';
-    return '🟢';
-  }
+  createApp({
+    setup() {
+      const zonesMap  = ref({})
+      const connected = ref(false)
 
-  function renderZone(data) {
-    const existing = document.getElementById('zone-' + data.zoneId);
-    const card = existing || document.createElement('div');
+      const zones = computed(() =>
+        Object.values(zonesMap.value).sort((a, b) => a.zoneId.localeCompare(b.zoneId))
+      )
 
-    card.id        = 'zone-' + data.zoneId;
-    card.className = 'zone-card ' + data.status;
-    card.innerHTML = `
-      <h2>${data.zoneId}</h2>
-      <span class="badge ${data.status}">${statusIcon(data.status)} ${data.status}</span>
-      ${data.locked ? '<div class="locked-tag">🔒 Zone locked</div>' : ''}
-    `;
+      const criticalCount = computed(() =>
+        zones.value.filter(z => z.status === 'CRITICAL').length
+      )
 
-    if (!existing) {
-      document.getElementById('empty-state')?.remove();
-      grid.appendChild(card);
-    } else {
-      card.classList.add('pulse');
-      setTimeout(() => card.classList.remove('pulse'), 1500);
+      const lockedCount = computed(() =>
+        zones.value.filter(z => z.locked).length
+      )
+
+      function formatTime() {
+        return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      }
+
+      function cardClass(status) {
+        if (status === 'CRITICAL') return 'bg-red-950/40 border-red-800/60'
+        if (status === 'WARNING')  return 'bg-amber-950/40 border-amber-700/50'
+        return 'bg-card border-border'
+      }
+
+      function badgeClass(status) {
+        if (status === 'CRITICAL') return 'bg-red-900/60 text-red-300'
+        if (status === 'WARNING')  return 'bg-amber-900/60 text-amber-300'
+        return 'bg-emerald-900/60 text-emerald-300'
+      }
+
+      function dotClass(status) {
+        if (status === 'CRITICAL') return 'bg-red-500'
+        if (status === 'WARNING')  return 'bg-amber-400'
+        return 'bg-emerald-400'
+      }
+
+      function statusLabel(status) {
+        if (status === 'CRITICAL') return 'Critical — 3+ consecutive readings above 4°C'
+        if (status === 'WARNING')  return 'Warning — temperature above threshold'
+        return 'All readings within normal range'
+      }
+
+      function connect() {
+        const es = new EventSource('/zones/stream')
+
+        es.addEventListener('zone-update', (e) => {
+          const data = JSON.parse(e.data)
+          zonesMap.value = {
+            ...zonesMap.value,
+            [data.zoneId]: { ...data, updatedAt: formatTime() }
+          }
+        })
+
+        es.onopen  = () => { connected.value = true }
+        es.onerror = () => {
+          connected.value = false
+          es.close()
+          setTimeout(connect, 3000)
+        }
+      }
+
+      connect()
+
+      return { zones, connected, criticalCount, lockedCount, cardClass, badgeClass, dotClass, statusLabel }
     }
-
-    zones[data.zoneId] = data;
-  }
-
-  function connect() {
-    const evtSource = new EventSource('/zones/stream');
-
-    evtSource.addEventListener('zone-update', (e) => {
-      renderZone(JSON.parse(e.data));
-    });
-
-    evtSource.onopen = () => {
-      statusEl.textContent = '● Live';
-      statusEl.className = 'connected';
-    };
-
-    evtSource.onerror = () => {
-      statusEl.textContent = '● Disconnected';
-      statusEl.className = 'disconnected';
-      evtSource.close();
-      setTimeout(connect, 3000);
-    };
-  }
-
-  connect();
+  }).mount('#app')
 </script>
 
 </body>
