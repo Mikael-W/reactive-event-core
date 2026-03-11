@@ -14,31 +14,25 @@ Reactive event-driven backend for cold storage warehouse monitoring.
 |---|---|
 | Java | 21+ |
 | Maven | 3.9+ |
+| make | any |
 
-### Start the application
+### Commands
 
 ```bash
-mvn clean spring-boot:run
+make start    # start the application
+make test     # run tests
+make build    # compile to JAR (skip tests)
+make clean    # clean target/
+make reset    # reset all zones and incidents (requires running app)
 ```
 
-> If your default JDK is not 21+, prefix with your Java 21 home:
-> ```bash
-> JAVA_HOME=/path/to/java21 mvn clean spring-boot:run
+> **Java 21+ required.** If your default JDK is older, set `JAVA_HOME` once in the `Makefile`:
+> ```makefile
+> JAVA_HOME := /path/to/java21
 > ```
 
-The API starts on **http://localhost:8080**.
-
-### Open the live dashboard
-
-```
-http://localhost:8080/dashboard.html
-```
-
-### Run the tests
-
-```bash
-mvn test
-```
+The API starts on **http://localhost:8080**.  
+Open the live dashboard at **http://localhost:8080/dashboard.html**.
 
 ---
 
@@ -197,7 +191,8 @@ Frontend built with **Vue 3 Composition API** (CDN) and **Tailwind CSS** (CDN) �
 | `GET` | `/zones` | List all known zones with current health status |
 | `GET` | `/zones/{zoneId}/health` | Get health status for a specific zone |
 | `GET` | `/zones/stream` | SSE stream of real-time zone updates |
-| `GET` | `/dashboard.html` | Live Vue 3 dashboard |
+| `DELETE` | `/zones/reset` | Reset all zones and incidents — notifies all SSE clients |
+| `GET` | `/dashboard.html` | Live Vue 3 dashboard with built-in simulator |
 
 ### Sensor → Zone mapping
 
