@@ -265,15 +265,6 @@ mvn test
 
 ---
 
-## Recent improvements (IceTrack dashboard)
-
-- **Temperature History** — Chart displays all zones (no longer limited to 2); third zone uses amber; colors cycle for more zones
-- **Sidebar** — "History" link scrolls to the Temperature History chart (id `#temperature-history`); "System" block (Sensors, Settings) removed
-- **Simulator drawer** — Close button replaced Font Awesome with inline SVG + `currentColor` so it stays visible on dark background
-- **Sidebar close (mobile)** — Close button uses SVG and explicit background for visibility
-
----
-
 ## Technical Debt
 
 *What I would implement with more time:*
@@ -568,15 +559,6 @@ make test
 | `TelemetryProcessorTest` | Le compteur consécutif se remet bien à 0 |
 | `EventBusResilienceTest` | Les autres observateurs s'exécutent quand l'un lève une exception |
 | `EventBusResilienceTest` | Tous les observateurs s'exécutent même si plusieurs lèvent une exception |
-
----
-
-## Améliorations récentes (dashboard IceTrack)
-
-- **Temperature History** — Le graphique affiche toutes les zones (plus limité à 2) ; troisième zone en ambre ; couleurs cyclées au-delà
-- **Sidebar** — Le lien « History » scroll vers le graphique Temperature History (id `#temperature-history`) ; bloc « System » (Sensors, Settings) retiré
-- **Tiroir Simulateur** — Bouton fermer : Font Awesome remplacé par un SVG inline + `currentColor` pour rester visible sur fond sombre
-- **Fermeture sidebar (mobile)** — Bouton fermer en SVG avec fond explicite pour la visibilité
 
 ---
 
