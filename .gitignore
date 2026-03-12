@@ -2,11 +2,30 @@ target/
 *.class
 *.jar
 *.war
+*.ear
 
 .idea/
 *.iml
 .vscode/
+*.code-workspace
 
 .DS_Store
+Thumbs.db
 
 *.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+frontend/*.local
+frontend/.env.local
+frontend/.env.*.local
+
+.env.local
+.env.*.local

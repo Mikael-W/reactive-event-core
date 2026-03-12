@@ -16,4 +16,19 @@ clean:
 reset:
 	curl -s -X DELETE http://localhost:8080/zones/reset
 
-.PHONY: start build test clean reset
+front:
+	cd frontend && npm run dev
+
+front-install:
+	cd frontend && npm install
+
+front-test:
+	cd frontend && npm test
+
+front-coverage:
+	cd frontend && npm run test:coverage
+
+front-build:
+	cd frontend && npm run build
+
+.PHONY: start build test clean reset front front-install front-test front-coverage front-build

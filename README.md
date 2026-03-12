@@ -19,11 +19,16 @@ Reactive event-driven backend for cold storage warehouse monitoring.
 ### Commands
 
 ```bash
-make start    # start the application
-make test     # run tests
-make build    # compile to JAR (skip tests)
-make clean    # clean target/
-make reset    # reset all zones and incidents (requires running app)
+make start          # start the backend API
+make front          # start the Vue dashboard (port 5173)
+make front-install  # npm install in frontend/
+make test           # run backend tests
+make front-test     # run frontend tests (Vitest)
+make front-coverage # frontend test coverage report
+make build          # compile backend to JAR (skip tests)
+make front-build    # build frontend for production
+make clean          # clean target/
+make reset          # reset all zones and incidents (requires running app)
 ```
 
 > **Java 21+ required.** If your default JDK is older, set `JAVA_HOME` once in the `Makefile`:
@@ -32,7 +37,7 @@ make reset    # reset all zones and incidents (requires running app)
 > ```
 
 The API starts on **http://localhost:8080**.  
-Open the live dashboard at **http://localhost:8080/dashboard.html**.
+Dashboard Vue 3 : `make front` then open **http://localhost:5173**.
 
 ---
 
@@ -179,7 +184,47 @@ event: zone-update
 data: {"zoneId":"zone-A","status":"CRITICAL","locked":true}
 ```
 
-Frontend built with **Vue 3 Composition API** (CDN) and **Tailwind CSS** (CDN) — served as a static asset, no build step required.
+### Dashboard (Vue 3)
+
+Frontend in `frontend/` — **Vue 3**, **TypeScript**, **Vite**, **Pinia**, **Tailwind CSS**, **Chart.js**.
+
+| Command | Description |
+|---------|-------------|
+| `make front` | Dev server (http://localhost:5173) |
+| `make front-install` | `npm install` in frontend |
+| `make front-test` | Run Vitest |
+| `make front-build` | Production build |
+| `make front-coverage` | Test coverage report |
+
+**Features:**
+
+- **Stats bar** — Total zones, critical count, locked count, SSE connection status
+- **Temperature History** — Bar chart of last 20 readings for **all zones** (A, B, C) with distinct colors (cyan, green, amber)
+- **System Status** — Donut chart (healthy / warning / critical)
+- **Zone grid** — Cards per zone with sparkline, last temperature, status badge (HEALTHY / WARNING / CRITICAL), lock indicator
+- **Recent Alerts & Actions** — Table with timestamp, zone, event, value, status (Triggered / System / Resolved); clear button
+- **Sidebar** — Dashboard (scroll to zone grid), Zones (All + list by zone), Alerts (scroll to alerts table), **History** (scroll to Temperature History chart). No System section. Mobile: overlay + close button (SVG)
+- **Simulator drawer** — Mode: Zone / Sensor / Telemetry; zone & sensor selects; temperature & humidity sliders; Send, Alert, Reset zone, Hard Reset; log of last requests. Close button is an inline SVG for consistent visibility
+
+**Structure:**
+
+```
+frontend/src
+├── components/
+│   ├── alerts/     # AlertsTable
+│   ├── charts/     # TemperatureHistoryChart, SystemStatusDonut
+│   ├── common/     # ConnectionBadge, StatusBadge
+│   ├── layout/     # AppHeader, AppSidebar
+│   ├── simulator/  # SimulatorDrawer
+│   └── zones/      # ZoneGrid, ZoneCard, ZoneSparkline
+├── composables/    # useZoneStatus
+├── services/       # api.service, sse.service
+├── stores/         # zones.store, alerts.store, simulator.store
+├── types/          # zone.types
+├── views/          # DashboardView
+├── App.vue, main.ts
+└── router/
+```
 
 ---
 
@@ -192,7 +237,6 @@ Frontend built with **Vue 3 Composition API** (CDN) and **Tailwind CSS** (CDN) �
 | `GET` | `/zones/{zoneId}/health` | Get health status for a specific zone |
 | `GET` | `/zones/stream` | SSE stream of real-time zone updates |
 | `DELETE` | `/zones/reset` | Reset all zones and incidents — notifies all SSE clients |
-| `GET` | `/dashboard.html` | Live Vue 3 dashboard with built-in simulator |
 
 ### Sensor → Zone mapping
 
@@ -221,6 +265,15 @@ mvn test
 
 ---
 
+## Recent improvements (IceTrack dashboard)
+
+- **Temperature History** — Chart displays all zones (no longer limited to 2); third zone uses amber; colors cycle for more zones
+- **Sidebar** — "History" link scrolls to the Temperature History chart (id `#temperature-history`); "System" block (Sensors, Settings) removed
+- **Simulator drawer** — Close button replaced Font Awesome with inline SVG + `currentColor` so it stays visible on dark background
+- **Sidebar close (mobile)** — Close button uses SVG and explicit background for visibility
+
+---
+
 ## Technical Debt
 
 *What I would implement with more time:*
@@ -245,7 +298,7 @@ mvn test
 - **Authentication** — the API is fully open. JWT or API-key authentication required for production.
 - **Distributed tracing** — propagate a `correlationId` from ingestion to every observer reaction for end-to-end observability.
 - **Alert escalation** — after zone lock, trigger a notification chain (SMS, email, PagerDuty) via a dedicated `EscalationObserver`.
-- **Vue 3 frontend build** — migrate from CDN to a proper Vite + Vue 3 project with TypeScript for maintainability at scale.
+- **Frontend deployment** — serve Vue build from Spring Boot static or a separate CDN (Vite + Vue 3 + TypeScript already in place).
 
 ---
 
@@ -272,11 +325,16 @@ Backend réactif orienté événements pour la surveillance d'un entrepôt frigo
 ### Commandes
 
 ```bash
-make start    # démarre l'application
-make test     # lance les tests
-make build    # compile en JAR (sans les tests)
-make clean    # supprime target/
-make reset    # remet toutes les zones à zéro (application en cours d'exécution)
+make start          # démarre l'API backend
+make front          # démarre le dashboard Vue (port 5173)
+make front-install  # npm install dans frontend/
+make test           # tests backend
+make front-test     # tests frontend (Vitest)
+make front-coverage # couverture des tests frontend
+make build          # compile le backend en JAR (sans tests)
+make front-build    # build frontend pour la production
+make clean          # supprime target/
+make reset          # remet toutes les zones et incidents à zéro (API en cours d'exécution)
 ```
 
 > **Java 21+ requis.** Si votre JDK par défaut est plus ancien, définissez `JAVA_HOME` une seule fois dans le `Makefile` :
@@ -285,7 +343,7 @@ make reset    # remet toutes les zones à zéro (application en cours d'exécuti
 > ```
 
 L'API démarre sur **http://localhost:8080**.  
-Le dashboard live est accessible sur **http://localhost:8080/dashboard.html**.
+Dashboard Vue 3 : `make front` puis ouvrir **http://localhost:5173**.
 
 ---
 
@@ -432,7 +490,47 @@ event: zone-update
 data: {"zoneId":"zone-A","status":"CRITICAL","locked":true}
 ```
 
-Frontend construit avec **Vue 3 Composition API** (CDN) et **Tailwind CSS** (CDN) — servi comme asset statique, aucune étape de build requise.
+### Dashboard (Vue 3)
+
+Frontend dans `frontend/` — **Vue 3**, **TypeScript**, **Vite**, **Pinia**, **Tailwind CSS**, **Chart.js**.
+
+| Commande | Description |
+|----------|-------------|
+| `make front` | Serveur de dev (http://localhost:5173) |
+| `make front-install` | `npm install` dans frontend |
+| `make front-test` | Lancer Vitest |
+| `make front-build` | Build production |
+| `make front-coverage` | Rapport de couverture des tests |
+
+**Fonctionnalités :**
+
+- **Barre de stats** — Nombre total de zones, zones critiques, zones verrouillées, état de la connexion SSE
+- **Temperature History** — Graphique en barres des 20 derniers relevés pour **toutes les zones** (A, B, C) avec couleurs distinctes (cyan, vert, ambre)
+- **System Status** — Donut (healthy / warning / critical)
+- **Grille des zones** — Cartes par zone avec sparkline, dernière température, badge de statut (HEALTHY / WARNING / CRITICAL), indicateur de verrou
+- **Alertes récentes** — Tableau avec horodatage, zone, événement, valeur, statut (Triggered / System / Resolved) ; bouton Clear
+- **Sidebar** — Dashboard (scroll vers la grille), Zones (Toutes + liste par zone), Alerts (scroll vers le tableau), **History** (scroll vers le graphique Temperature History). Section System supprimée. Mobile : overlay + bouton fermer (SVG)
+- **Tiroir Simulateur** — Mode Zone / Capteur / Télémétrie ; sélecteurs zone et capteur ; sliders température et humidité ; Envoyer, Alerte, Reset zone, Hard Reset ; log des dernières requêtes. Bouton fermer en SVG pour une visibilité fiable
+
+**Structure :**
+
+```
+frontend/src
+├── components/
+│   ├── alerts/     # AlertsTable
+│   ├── charts/     # TemperatureHistoryChart, SystemStatusDonut
+│   ├── common/     # ConnectionBadge, StatusBadge
+│   ├── layout/     # AppHeader, AppSidebar
+│   ├── simulator/  # SimulatorDrawer
+│   └── zones/      # ZoneGrid, ZoneCard, ZoneSparkline
+├── composables/    # useZoneStatus
+├── services/       # api.service, sse.service
+├── stores/         # zones.store, alerts.store, simulator.store
+├── types/          # zone.types
+├── views/          # DashboardView
+├── App.vue, main.ts
+└── router/
+```
 
 ---
 
@@ -445,7 +543,6 @@ Frontend construit avec **Vue 3 Composition API** (CDN) et **Tailwind CSS** (CDN
 | `GET` | `/zones/{zoneId}/health` | État de santé d'une zone spécifique |
 | `GET` | `/zones/stream` | Flux SSE des mises à jour en temps réel |
 | `DELETE` | `/zones/reset` | Remet toutes les zones et incidents à zéro — notifie tous les clients SSE |
-| `GET` | `/dashboard.html` | Dashboard Vue 3 live avec simulateur intégré |
 
 ### Correspondance Capteur → Zone
 
@@ -474,6 +571,15 @@ make test
 
 ---
 
+## Améliorations récentes (dashboard IceTrack)
+
+- **Temperature History** — Le graphique affiche toutes les zones (plus limité à 2) ; troisième zone en ambre ; couleurs cyclées au-delà
+- **Sidebar** — Le lien « History » scroll vers le graphique Temperature History (id `#temperature-history`) ; bloc « System » (Sensors, Settings) retiré
+- **Tiroir Simulateur** — Bouton fermer : Font Awesome remplacé par un SVG inline + `currentColor` pour rester visible sur fond sombre
+- **Fermeture sidebar (mobile)** — Bouton fermer en SVG avec fond explicite pour la visibilité
+
+---
+
 ## Dette Technique
 
 *Ce que j'aurais implémenté avec plus de temps :*
@@ -498,4 +604,4 @@ make test
 - **Authentification** — l'API est entièrement ouverte. Une authentification JWT ou par clé API est requise en production.
 - **Traçabilité distribuée** — propagation d'un `correlationId` de l'ingestion jusqu'à chaque réaction d'observateur pour une observabilité bout en bout.
 - **Escalade des alertes** — après verrouillage d'une zone, déclencher une chaîne de notification (SMS, email, PagerDuty) via un `EscalationObserver` dédié.
-- **Build Vue 3** — migrer du CDN vers un projet Vite + Vue 3 avec TypeScript pour la maintenabilité à grande échelle.
+- **Déploiement frontend** — servir le build Vue depuis Spring Boot (statiques) ou un CDN séparé (Vite + Vue 3 + TypeScript déjà en place).
